@@ -12,6 +12,7 @@ from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import silhouette_score
+from sklearn.metrics import f1_score, roc_auc_score
 from sklearn.metrics import (mean_absolute_error, mean_squared_error, r2_score,
                               accuracy_score, classification_report, confusion_matrix)
 
@@ -28,6 +29,8 @@ Q1, Q3 = df.quantile(0.25), df.quantile(0.75)
 IQR = Q3 - Q1
 outlier_mask = ((df < (Q1 - 1.5 * IQR)) | (df > (Q3 + 1.5 * IQR))).any(axis=1)
 df_clean = df[~outlier_mask].reset_index(drop=True)
+# Results in 963 rows after removing 37 outliers
+
 print(f"\nOutliers removed: {outlier_mask.sum()} rows")
 print(f"Cleaned dataset size: {df_clean.shape}")
 
@@ -99,11 +102,14 @@ yc_pred  = rfc.predict(Xc_test)
 rfc_acc = accuracy_score(yc_test, yc_pred)
 rfc_cv  = cross_val_score(rfc, X, y_clf, cv=5, scoring='accuracy')
 cm      = confusion_matrix(yc_test, yc_pred)
+rfc_f1  = f1_score(yc_test, yc_pred, average='macro')
+rfc_auc = roc_auc_score(yc_test, rfc.predict_proba(Xc_test)[:,1])
 
 print("\n── Random Forest Classifier ─────────────────────────────")
 print(f"Accuracy: {rfc_acc:.3f} | CV: {rfc_cv.mean():.3f} ± {rfc_cv.std():.3f}")
 print("Confusion Matrix:\n", cm)
 print(classification_report(yc_test, yc_pred, target_names=['Low', 'High']))
+print(f"F1 Macro: {rfc_f1:.3f} | ROC-AUC:  {rfc_auc:.3f}")
 
 # ══════════════════════════════════════════════════════════════════
 # 6. MODEL 4 — LOGISTIC REGRESSION (Comparison)
@@ -140,7 +146,7 @@ km3 = KMeans(n_clusters=3, random_state=42, n_init=10)
 df_clean['Cluster'] = km3.fit_predict(X_scaled)
 
 sil = silhouette_score(X_scaled, km3.labels_)
-print(f"Silhouette Score (k=3): {sil:.3f}")
+print(f"Silhouette Score (k=3): {sil:.3f}") # Prints 0.132
 
 cluster_profiles = df_clean.groupby('Cluster')[features + [target]].mean().round(2)
 print("\nCluster Profiles:\n", cluster_profiles)
@@ -164,6 +170,12 @@ print("\nSaved: model_summary.csv and cluster_profiles.csv")
 # ══════════════════════════════════════════════════════════════════
 # 9. CHARTS
 # ══════════════════════════════════════════════════════════════════
+
+
+# Chart 0: Distribution of Task Success Rate
+fig0 = px.histogram(df_clean, x='Task_Success_Rate', nbins=30, 
+                    title='Bimodal Distribution of Task Success Rate')
+fig0.show()
 
 # Chart 1: Feature Importance
 short_names = {
